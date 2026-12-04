@@ -1,4 +1,4 @@
-# BinaryDosage (development version)
+# BinaryDosage 2.1.0
 
 * `vcftobd()` now converts VCF files that have the `DS` field but no `GP`
   field. The genotype probabilities are stored as missing.
