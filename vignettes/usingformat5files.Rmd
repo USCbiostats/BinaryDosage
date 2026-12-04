@@ -67,8 +67,10 @@ bdose_file <- file.path(tempdir(), "set1a.bdose")
 # Converting a VCF file to Format 5
 
 The `vcftobd` function converts a bgzipped VCF file to a Format 5 file pair.
-The VCF file must contain the FORMAT fields `DS` (dosage) and `GP` (genotype
-probabilities), as produced by minimac and the Michigan Imputation Server.
+The VCF file must contain the FORMAT field `DS` (dosage). The `GP` (genotype
+probabilities) field, produced by minimac and the Michigan Imputation Server,
+is optional. Where it is absent, the genotype probabilities are stored as
+missing and are read back as `NA`.
 
 The function takes the following parameters.
 

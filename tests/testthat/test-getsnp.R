@@ -67,3 +67,52 @@ test_that("getsnp format5", {
                  label = paste0("p2 SNP ", i))
   }
 })
+
+test_that("vcftobd fills GP with missing values when absent", {
+  skip_if_not_installed("vcfppR")
+
+  header <- c("##fileformat=VCFv4.2",
+              "##contig=<ID=1>",
+              '##FORMAT=<ID=DS,Number=1,Type=Float,Description="Dosage">')
+  gpheader <- '##FORMAT=<ID=GP,Number=3,Type=Float,Description="Probs">'
+  columns <- "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\ts1\ts2"
+  dsonly  <- "1\t100\ta\tA\tG\t.\tPASS\t.\tDS\t0.1\t."
+  withgp  <- "1\t200\tb\tA\tG\t.\tPASS\t.\tDS:GP\t0.1:0.9,0.1,0\t1:0,1,0"
+  emptygp <- "1\t300\tc\tA\tG\t.\tPASS\t.\tDS:GP\t0.5:.\t1.5:."
+  missing2 <- c(NA_real_, NA_real_)
+
+  convert <- function(lines) {
+    vcffile <- tempfile(fileext = ".vcf")
+    writeLines(lines, vcffile)
+    bdose_file <- tempfile(fileext = ".bdose")
+    vcftobd(vcffile = vcffile, bdose_file = bdose_file)
+    getbdinfo(bdose_file)
+  }
+
+  # No GP field in the header
+  bd5info <- convert(c(header, columns, dsonly))
+  snp <- getbd5snp(bd5info, 1)
+  expect_equal(snp$dosage, c(0.1, NA))
+  expect_equal(snp$p0, missing2)
+  expect_equal(snp$p1, missing2)
+  expect_equal(snp$p2, missing2)
+
+  # GP in the header but missing from, or empty in, some records
+  bd5info <- convert(c(header, gpheader, columns, dsonly, withgp, emptygp,
+                       dsonly))
+  expect_equal(getbd5snp(bd5info, 1)$p0, missing2)
+  snp <- getbd5snp(bd5info, 2)
+  expect_equal(snp$dosage, c(0.1, 1))
+  expect_equal(snp$p0, c(0.9, 0))
+  expect_equal(snp$p1, c(0.1, 1))
+  expect_equal(snp$p2, c(0, 0))
+  snp <- getbd5snp(bd5info, 3)
+  expect_equal(snp$dosage, c(0.5, 1.5))
+  expect_equal(snp$p2, missing2)
+  expect_equal(getbd5snp(bd5info, 4)$dosage, c(0.1, NA))
+
+  # Buffered reader (C++ decoder)
+  result <- getsnp(bdinfo = bd5info, snp = 1, dosageonly = FALSE)
+  expect_equal(result$dosage, c(0.1, NA))
+  expect_equal(result$p1, missing2)
+})

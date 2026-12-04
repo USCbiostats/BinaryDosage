@@ -50,7 +50,9 @@ NULL (invisibly)
 Reads the DS (dosage) and GP (genotype probabilities) FORMAT fields from a
 bgzipped, tabix-indexed VCF file — as produced by imputation servers such
 as the Michigan Imputation Server — and writes a pair of Format 5
-BinaryDosage files.
+BinaryDosage files.  The DS field is required.  The GP field is optional:
+where it is absent, the genotype probabilities are stored as missing and are
+read back as \code{NA}.  They are not estimated from the dosages.
 }
 \details{
 The .bdose file begins with a 4-byte magic number followed by one

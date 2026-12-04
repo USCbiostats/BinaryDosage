@@ -40,6 +40,24 @@ vals_to_ushort_raw <- function(x) {
   writeBin(stored, raw(), size = 2L, endian = "little")
 }
 
+# Read the GP values for the current VCF record. All values are NA when the
+# header or the record has no GP field.
+read_gp <- function(reader, has_gp, n_samp) {
+  missing_gp <- rep(NA_real_, 3L * n_samp)
+  if (!has_gp)
+    return(missing_gp)
+  gp <- tryCatch(reader$formatFloat("GP"), error = function(e) {
+    if (!grepl("no FORMAT=GP", conditionMessage(e), fixed = TRUE))
+      stop(e)
+    missing_gp
+  })
+  # A record whose GP values are all "." can be returned with fewer than three
+  # values per sample, which would shorten the SNP block.
+  if (length(gp) != length(missing_gp) && all(is.na(gp)))
+    return(missing_gp)
+  gp
+}
+
 # Gzip-compress the DS and GP data for one SNP into a raw vector.
 # ds: numeric vector, length n_samples, values in [0, 2]
 # gp: numeric vector, length 3 * n_samples, interleaved P(0/0), P(0/1), P(1/1)
@@ -401,7 +419,9 @@ getbd5snp_con <- function(bd5info, snp, dosage, p0, p1, p2, bd5con) {
 #' Reads the DS (dosage) and GP (genotype probabilities) FORMAT fields from a
 #' bgzipped, tabix-indexed VCF file — as produced by imputation servers such
 #' as the Michigan Imputation Server — and writes a pair of Format 5
-#' BinaryDosage files.
+#' BinaryDosage files.  The DS field is required.  The GP field is optional:
+#' where it is absent, the genotype probabilities are stored as missing and are
+#' read back as \code{NA}.  They are not estimated from the dosages.
 #'
 #' The .bdose file begins with a 4-byte magic number followed by one
 #' gzip-compressed block per SNP.  Each block contains the DS values for all
@@ -543,8 +563,7 @@ vcftobd <- function(vcffile, bdose_file, region = NULL,
     if (snp_count == 1L) {
       if (reader$getFormatType("DS") == 0L)
         stop("FORMAT field 'DS' not found in VCF file: ", vcffile)
-      if (reader$getFormatType("GP") == 0L)
-        stop("FORMAT field 'GP' not found in VCF file: ", vcffile)
+      has_gp <- reader$getFormatType("GP") != 0L
       if (want_aaf) {
         val <- tryCatch(reader$infoFloat("AF"),  error = function(e) NA_real_)
         use_aaf_from_vcf <- length(val) > 0L && !is.na(val[1L])
@@ -568,7 +587,7 @@ vcftobd <- function(vcffile, bdose_file, region = NULL,
 
     # Read dosage and genotype probability data.
     ds <- reader$formatFloat("DS")
-    gp <- reader$formatFloat("GP")
+    gp <- read_gp(reader, has_gp, length(samples_sid))
 
     # Accumulate snpinfo values.
     if (want_aaf) {
