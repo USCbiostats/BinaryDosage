@@ -24,6 +24,7 @@ Description: Tools to create binary dosage files from either VCF
     read times than VCF and GEN formats. There is a small increase
     in size compared to compressed VCF and GEN files.
 License: GPL-3
+SystemRequirements: zlib
 Encoding: UTF-8
 Suggests:
     knitr,
